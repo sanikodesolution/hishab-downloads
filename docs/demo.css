@@ -44,6 +44,22 @@ h1 { font-size:clamp(2.45rem, 7vw, 3.5rem); letter-spacing:-.07em; line-height:1
 .entry-desc,.entry-amount { font-size:.88rem; overflow-wrap:anywhere; }
 .entry-amount { text-align:right; }
 .entry-detail { display:block; margin-top:3px; color:var(--muted); font-size:.76rem; }
+.balance-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.balance { display:grid; gap:5px; text-decoration:none; color:var(--green); }
+.balance span { font-size:.82rem; color:var(--muted); }
+.balance strong { font-size:1.2rem; overflow-wrap:anywhere; }
+.due-note { color:var(--muted); font-size:.8rem; line-height:1.5; margin-top:7px; }
+.due-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto); gap:6px 12px; align-items:start; padding:12px 0; }
+.due-row + .due-row { border-top:1px solid #e8eee6; }
+.due-row:last-child { padding-bottom:0; }
+.due-row > div { min-width:0; }
+.due-person { display:block; font-size:.93rem; overflow-wrap:anywhere; }
+.due-amount { font-weight:750; color:var(--green); text-align:right; overflow-wrap:anywhere; }
+.due-totals,.due-amount small { font-size:.75rem; color:var(--muted); font-weight:500; display:block; margin-top:3px; overflow-wrap:anywhere; }
+.record-payment { justify-self:end; }
+.payment-history { font-size:.76rem; color:var(--muted); align-self:center; }
+.payment-history summary { cursor:pointer; }
+.payment-history ul { margin:3px 0 0; padding-left:16px; }
 .editor h2 { margin-bottom:15px; }
 fieldset { padding:0; margin:0 0 14px; border:0; }
 legend,form label { display:block; margin-bottom:6px; font-size:.8rem; font-weight:700; }
@@ -68,9 +84,12 @@ dialog::backdrop { background:#172e23a0; }
 dialog h2 { font-size:1.2rem; }
 dialog p { margin:9px 0 15px; color:var(--muted); font-size:.88rem; }
 dialog form { display:flex; justify-content:flex-end; gap:8px; }
+#payment-form { display:block; }
+.payment-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:10px; }
 @media (max-width:730px) {
   .workspace { grid-template-columns:minmax(0,1fr); }
   .ledger { display:contents; }
+  .obligations { order:1; }
   .activity { order:2; }
   main { padding-top:27px; }
 }
