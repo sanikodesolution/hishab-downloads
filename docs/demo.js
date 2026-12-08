@@ -23,6 +23,7 @@ let activePaymentId;
 let editingDueId;
 let editingEntryId;
 let pendingDelete;
+let dateRange = { from: '', to: '' };
 
 function localDate(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
@@ -77,6 +78,10 @@ function paid(due) {
 
 function remaining(due) {
   return due.amount - paid(due);
+}
+
+function reportRemaining(due) {
+  return due.amount - due.reportPaid;
 }
 
 function validId(id) {
@@ -175,7 +180,7 @@ function action(label, className, context, callback) {
 }
 
 function makeDueRow(due) {
-  const balance = remaining(due);
+  const balance = reportRemaining(due);
   const row = make('li', 'due-row', '');
   row.id = 'due-' + due.id;
   row.tabIndex = -1;
@@ -186,14 +191,14 @@ function makeDueRow(due) {
   detail.append(
     make('strong', 'due-person', due.person),
     make('span', 'due-totals', type + ' · ' + direction + dateLabel),
-    make('span', 'due-totals', 'Total ' + formatAmount(due.amount) + ' · Paid ' + formatAmount(paid(due)))
+    make('span', 'due-totals', 'Total ' + formatAmount(due.amount) + ' · Paid ' + formatAmount(due.reportPaid))
   );
   const amount = make('div', 'due-amount', formatAmount(balance));
   amount.append(make('small', '', balance ? 'Remaining' : 'Settled'));
   row.append(detail, amount);
 
   const actions = make('div', 'record-actions', '');
-  if (balance) {
+  if (due.canRecordPayment) {
     actions.append(action('Record payment', 'record-payment', 'for ' + due.person, () => openPayment(due.id)));
   }
   actions.append(
@@ -203,6 +208,7 @@ function makeDueRow(due) {
   row.append(actions);
   if (due.payments.length) {
     const history = make('details', 'payment-history', '');
+    history.open = Boolean(dateRange.from || dateRange.to);
     const items = make('ul', '', '');
     for (const payment of [...due.payments].reverse()) {
       const label = dayFormat.format(new Date(payment.date + 'T12:00:00')) + ' · ' + formatAmount(payment.amount);
@@ -220,44 +226,94 @@ function makeDueRow(due) {
     history.append(make('summary', '', 'Payment history'), items);
     row.append(history);
   } else {
-    row.append(make('span', 'payment-history', 'No payments yet'));
+    row.append(make('span', 'payment-history', dateRange.from || dateRange.to ? 'No payments in this range' : 'No payments yet'));
   }
   return row;
 }
 
-function summarize(cashEntries, obligations, month) {
+function ledgerView() {
+  const { from, to } = dateRange;
+  const filtered = Boolean(from || to);
+  const inRange = date => Boolean(date) && (!from || date >= from) && (!to || date <= to);
+  const cash = entries.filter(entry => !filtered || inRange(entry.date))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const obligations = [];
+  for (const due of dues) {
+    const payments = due.payments.filter(payment => !filtered || inRange(payment.date));
+    if (filtered && !inRange(due.date) && !payments.length) continue;
+    const reportPaid = paid({ payments: due.payments.filter(payment => !to || payment.date <= to) });
+    obligations.push({ ...due, payments, reportPaid, canRecordPayment: remaining(due) > 0 });
+  }
+  const date = localDate();
+  const cashFrom = filtered ? from : date.slice(0, 7) + '-01';
+  const cashTo = filtered ? to : date.slice(0, 7) + '-31';
+  const range = from && to ? from + ' to ' + to : from ? 'From ' + from : to ? 'Through ' + to : 'All dates';
+  return { date, from, to, filtered, range, cash, obligations, ...summarize(cash, obligations, cashFrom, cashTo) };
+}
+
+function summarize(cashEntries, obligations, from, to) {
+  const inPeriod = date => (!from || date >= from) && (!to || date <= to);
   const totals = { income: 0, expense: 0 };
   for (const entry of cashEntries) {
-    if (entry.date.startsWith(month)) totals[entry.type] += entry.amount;
+    if (inPeriod(entry.date)) totals[entry.type] += entry.amount;
   }
   const balances = { collect: 0, pay: 0 };
   let openCount = 0;
   for (const due of obligations) {
-    const balance = remaining(due);
+    const balance = reportRemaining(due);
     balances[due.direction] += balance;
     if (balance > 0) openCount++;
     for (const payment of due.payments) {
-      if (payment.date.startsWith(month)) totals[due.direction === 'collect' ? 'income' : 'expense'] += payment.amount;
+      if (inPeriod(payment.date)) totals[due.direction === 'collect' ? 'income' : 'expense'] += payment.amount;
     }
   }
   return { totals, balances, openCount };
 }
 
 function render() {
-  const { totals, balances, openCount } = summarize(entries, dues, localDate().slice(0, 7));
-  $('month').textContent = monthFormat.format(new Date());
+  const { filtered, range, to, cash, obligations, totals, balances, openCount } = ledgerView();
+  $('month').textContent = filtered ? range : monthFormat.format(new Date());
+  $('net-title').textContent = filtered ? 'Net cash in date range' : 'Net cash this month';
+  $('recent-title').textContent = filtered ? 'Income & expenses in date range' : 'Recent entries';
+  $('due-note').textContent = filtered
+    ? 'Loans and dues appear if their entry date or a payment falls in the range. Balances include all payments'
+      + (to ? ' through ' + to + '.' : ' recorded to date.')
+    : 'Payments update the remaining balance and this month’s cash totals.';
   $('income').textContent = formatAmount(totals.income);
   $('expense').textContent = formatAmount(totals.expense);
   $('net').textContent = formatAmount(totals.income - totals.expense);
-  $('entry-count').textContent = entries.length === 1 ? '1 entry' : entries.length + ' entries';
-  $('entries').replaceChildren(...(entries.length
-    ? [...entries].sort((a, b) => b.date.localeCompare(a.date)).map(makeRow)
-    : [make('li', 'due-note', 'No income or expense entries yet.')]));
+  $('entry-count').textContent = cash.length === 1 ? '1 entry' : cash.length + ' entries';
+  $('entries').replaceChildren(...(cash.length ? cash.map(makeRow) : [make('li', 'due-note',
+    filtered ? 'No income or expense entries in this range.' : 'No income or expense entries yet.')]));
   $('to-collect').textContent = formatAmount(balances.collect);
   $('to-pay').textContent = formatAmount(balances.pay);
   $('due-count').textContent = openCount + ' open';
-  $('due-list').replaceChildren(...(dues.length ? dues.map(makeDueRow) : [make('li', 'due-note', 'No loans or dues yet.')]));
+  $('due-list').replaceChildren(...(obligations.length ? obligations.map(makeDueRow) : [make('li', 'due-note',
+    filtered ? 'No loans, dues or payments in this range.' : 'No loans or dues yet.')]));
 }
+
+function applyDateRange(from, to) {
+  $('filter-status').hidden = false;
+  if ((from && !validDate(from)) || (to && !validDate(to)) || (from && to && from > to)) {
+    status('Enter valid dates with From on or before To. The previous filter still applies.', true, 'filter-status');
+    return;
+  }
+  dateRange = { from, to };
+  for (const id of ['due-status', 'entry-status', 'export-status']) $(id).hidden = true;
+  status('');
+  render();
+  status(from || to ? 'Date filter applied to the ledger and downloads.' : 'Date filter cleared.', false, 'filter-status');
+}
+
+$('date-filter').addEventListener('submit', event => {
+  event.preventDefault();
+  applyDateRange($('filter-from').value, $('filter-to').value);
+});
+
+$('clear-filter').addEventListener('click', () => {
+  $('date-filter').reset();
+  applyDateRange('', '');
+});
 
 function status(text, error = false, id = 'form-status') {
   $(id).textContent = text;
@@ -320,17 +376,18 @@ form.addEventListener('submit', event => {
     return;
   }
   let due;
+  const entryId = crypto.randomUUID();
   if (isObligation(type)) {
     const direction = fields.get('direction');
     if (!['collect', 'pay'].includes(direction)) {
       status('Choose To collect or To pay.', true);
       return;
     }
-    due = { id: crypto.randomUUID(), person: description, kind: type, direction, date, amount, payments: [] };
+    due = { id: entryId, person: description, kind: type, direction, date, amount, payments: [] };
     if (!validDue(due)) return;
     dues.unshift(due);
   } else {
-    const entry = { id: crypto.randomUUID(), description, amount, type, date };
+    const entry = { id: entryId, description, amount, type, date };
     if (!validEntry(entry)) return;
     entries.unshift(entry);
   }
@@ -338,8 +395,10 @@ form.addEventListener('submit', event => {
   render();
   resetEditor();
   const entryName = due ? (due.kind === 'loan' ? 'Loan' : 'Due') : 'Entry';
-  status(entryName + (saved ? ' added.' : ' added for this session. Browser storage is unavailable.'));
-  if (due) {
+  const visible = $(due ? 'due-' + due.id : 'cash-' + entryId);
+  status(entryName + (saved ? ' added.' : ' added for this session. Browser storage is unavailable.')
+    + (visible ? '' : ' It is outside the active date range.'));
+  if (due && visible) {
     const link = make('a', '', 'View ' + entryName.toLowerCase());
     link.href = '#due-' + due.id;
     $('form-status').append(' ', link);

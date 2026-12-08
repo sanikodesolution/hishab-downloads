@@ -4,10 +4,15 @@ const exportStatus = $('export-status');
 let pdfLibrary;
 
 function exportSnapshot() {
+  const view = ledgerView();
+  const period = view.filtered ? (view.from || 'start') + '_to_' + (view.to || 'latest') : view.date;
   return {
-    date: localDate(),
-    cash: [...entries].sort((a, b) => b.date.localeCompare(a.date)),
-    obligations: dues.map((due, index) => ({ ...due, ref: String(index + 1), payments: [...due.payments] }))
+    ...view,
+    filename: 'Hishab-ledger-' + period,
+    cash: view.cash.map(entry => ({ ...entry })),
+    obligations: view.obligations.map((due, index) => ({
+      ...due, ref: String(index + 1), payments: due.payments.map(payment => ({ ...payment }))
+    }))
   };
 }
 
@@ -38,7 +43,7 @@ function ledgerCsv(snapshot) {
     const type = due.kind === 'loan' ? 'Loan' : 'Due';
     const direction = directionName(due.direction);
     rows.push([type, due.id, '', due.date ?? '', due.person, direction,
-      decimal(due.amount), decimal(paid(due)), decimal(remaining(due))]);
+      decimal(due.amount), decimal(due.reportPaid), decimal(reportRemaining(due))]);
     for (const payment of due.payments) {
       rows.push(['Payment', due.id + '/' + payment.id, due.id, payment.date, due.person,
         direction, decimal(payment.amount), '', '']);
@@ -66,7 +71,7 @@ function exportFeedback(message, error = false) {
 $('download-csv').addEventListener('click', () => {
   const snapshot = exportSnapshot();
   downloadExport(new Blob([ledgerCsv(snapshot)], { type: 'text/csv;charset=utf-8' }),
-    'Hishab-ledger-' + snapshot.date + '.csv');
+    snapshot.filename + '.csv');
   exportFeedback('CSV downloaded.');
 });
 
@@ -102,7 +107,7 @@ function pdfSections(snapshot) {
         ['Total', 77], ['Paid', 75], ['Remaining', 84]],
       rows: snapshot.obligations.map(due => [
         due.ref, due.date ?? '', due.person, (due.kind === 'loan' ? 'Loan' : 'Due') + ' / ' + directionName(due.direction),
-        formatAmount(due.amount), formatAmount(paid(due)), formatAmount(remaining(due))
+        formatAmount(due.amount), formatAmount(due.reportPaid), formatAmount(reportRemaining(due))
       ])
     },
     {
@@ -147,7 +152,7 @@ function ledgerPdf(JsPdf, snapshot) {
   const bottom = height - 51;
   const doc = new JsPdf({ format: [width, height], unit: 'pt', compress: true });
   doc.setProperties({ title: 'Hishab ledger export' });
-  const { totals, balances } = summarize(snapshot.cash, snapshot.obligations, snapshot.date.slice(0, 7));
+  const { totals, balances } = snapshot;
   const canvas = document.createElement('canvas');
   canvas.width = width * 2;
   canvas.height = height * 2;
@@ -178,16 +183,21 @@ function ledgerPdf(JsPdf, snapshot) {
     context.fillStyle = '#fff';
     context.fillRect(0, 0, width, height);
     text('Hishab', margin, 35, 24, true, green);
-    text('Ledger export · BDT · ' + snapshot.date, margin, 66, 10, false, muted);
+    text('Ledger export · BDT · ' + snapshot.range + ' · Exported ' + snapshot.date, margin, 66, 10, false, muted);
     y = 91;
     if (page !== 1) return;
-    text('Cash this month', margin, y, 10, true, green);
+    text(snapshot.filtered ? 'Cash in date range' : 'Cash this month', margin, y, 10, true, green);
     text('Income ' + formatAmount(totals.income) + '   Expenses ' + formatAmount(totals.expense)
       + '   Net ' + formatAmount(totals.income - totals.expense), margin, y + 16, 10, false, ink, width - 2 * margin);
-    text('Outstanding balances', margin, y + 40, 10, true, green);
+    text('Outstanding balances' + (snapshot.to ? ' through ' + snapshot.to : ''), margin, y + 40, 10, true, green);
     text('To collect ' + formatAmount(balances.collect) + '   To pay ' + formatAmount(balances.pay),
       margin, y + 56, 10, false, ink, width - 2 * margin);
     y += 84;
+    if (!snapshot.filtered) return;
+    text('Loans and dues are included when the entry or a payment falls in the range.', margin, y, 9, false, muted);
+    text('Paid and remaining balances include payments ' + (snapshot.to ? 'through ' + snapshot.to : 'recorded to date') + '.',
+      margin, y + 14, 9, false, muted);
+    y += 38;
   }
 
   function finishPage() {
@@ -252,7 +262,7 @@ $('download-pdf').addEventListener('click', async event => {
   exportFeedback('Preparing PDF…');
   try {
     const JsPdf = await loadPdfLibrary();
-    downloadExport(ledgerPdf(JsPdf, snapshot), 'Hishab-ledger-' + snapshot.date + '.pdf');
+    downloadExport(ledgerPdf(JsPdf, snapshot), snapshot.filename + '.pdf');
     exportFeedback('PDF downloaded.');
   } catch {
     exportFeedback('Could not create the PDF. Try again.', true);

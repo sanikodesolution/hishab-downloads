@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Try Hishab's ledger with sample data, without installing the Android app.">
   <title>Hishab · Browser demo</title>
-  <link rel="stylesheet" href="demo.css?v=6">
-  <script src="demo.js?v=6" defer></script>
-  <script src="export.js?v=6" defer></script>
+  <link rel="stylesheet" href="demo.css?v=7">
+  <script src="demo.js?v=7" defer></script>
+  <script src="export.js?v=7" defer></script>
 </head>
 <body>
   <header class="top">
@@ -24,12 +24,21 @@
       </div>
       <span class="demo-label">Browser demo</span>
     </header>
-    <div class="overview-tools">
-      <p class="demo-note">Try Hishab with sample data. Use test entries only. Changes stay in this browser.</p>
+    <p class="demo-note">Try Hishab with sample data. Use test entries only. Changes stay in this browser.</p>
+    <div class="overview-tools panel">
+      <form id="date-filter" aria-label="Filter by date">
+        <div><label for="filter-from">From date</label><input id="filter-from" type="date"></div>
+        <div><label for="filter-to">To date</label><input id="filter-to" type="date"></div>
+        <div class="filter-actions">
+          <button type="submit" class="save">Apply filter</button>
+          <button type="button" id="clear-filter">Clear filter</button>
+        </div>
+      </form>
       <div class="export-actions" aria-label="Export ledger">
         <button id="download-csv" type="button">Download CSV</button>
         <button id="download-pdf" type="button">Download PDF</button>
       </div>
+      <p id="filter-status" class="status" role="status" hidden></p>
       <p id="export-status" class="status" role="status" hidden></p>
     </div>
     <div class="workspace">
@@ -55,7 +64,7 @@
             <h2 id="dues-title" tabindex="-1">Loans &amp; dues</h2>
             <span id="due-count"></span>
           </div>
-          <p class="due-note">Payments update the remaining balance and this month’s cash totals.</p>
+          <p class="due-note" id="due-note">Payments update the remaining balance and this month’s cash totals.</p>
           <p id="due-status" class="status" role="status" hidden></p>
           <ul id="due-list" class="entry-list"></ul>
         </section>
