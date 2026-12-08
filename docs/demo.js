@@ -15,10 +15,13 @@ const paymentDialog = $('payment-dialog');
 const paymentForm = $('payment-form');
 const editDueDialog = $('edit-due-dialog');
 const editDueForm = $('edit-due-form');
+const editEntryDialog = $('edit-entry-dialog');
+const editEntryForm = $('edit-entry-form');
 const deleteDialog = $('delete-dialog');
 let activeDueId;
 let activePaymentId;
 let editingDueId;
+let editingEntryId;
 let pendingDelete;
 
 function localDate(date = new Date()) {
@@ -30,10 +33,10 @@ function seedEntries() {
   const now = new Date();
   const date = offset => localDate(new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - offset)));
   return [
-    { description: 'Monthly retainer', amount: 2450000, type: 'income', date: date(0) },
-    { description: 'Studio supplies', amount: 328000, type: 'expense', date: date(1) },
-    { description: 'Website project deposit', amount: 500000, type: 'income', date: date(2) },
-    { description: 'Equipment delivery', amount: 200000, type: 'expense', date: date(3) }
+    { id: 'sample-retainer', description: 'Monthly retainer', amount: 2450000, type: 'income', date: date(0) },
+    { id: 'sample-supplies', description: 'Studio supplies', amount: 328000, type: 'expense', date: date(1) },
+    { id: 'sample-deposit', description: 'Website project deposit', amount: 500000, type: 'income', date: date(2) },
+    { id: 'sample-delivery', description: 'Equipment delivery', amount: 200000, type: 'expense', date: date(3) }
   ];
 }
 
@@ -62,7 +65,8 @@ function validAmount(amount) {
 }
 
 function validEntry(entry) {
-  return entry && typeof entry.description === 'string' && entry.description.trim().length > 0
+  return entry && (entry.id === undefined || validId(entry.id))
+    && typeof entry.description === 'string' && entry.description.trim().length > 0
     && entry.description.length <= 80 && validAmount(entry.amount)
     && ['income', 'expense'].includes(entry.type) && validDate(entry.date);
 }
@@ -83,6 +87,10 @@ function paymentId(payment, index) {
   return payment.id ?? 'legacy-' + index;
 }
 
+function cashEntryId(entry, index) {
+  return entry.id ?? 'legacy-entry-' + index;
+}
+
 function validDue(due) {
   return due && validId(due.id)
     && typeof due.person === 'string' && due.person.trim().length > 0 && due.person.length <= 80
@@ -100,7 +108,10 @@ let dues = seedDues();
 function loadDemo(raw) {
   const data = JSON.parse(raw);
   const oldEntries = Array.isArray(data) ? data : data?.entries;
-  entries = Array.isArray(oldEntries) && oldEntries.every(validEntry) ? oldEntries : seedEntries();
+  entries = Array.isArray(oldEntries) && oldEntries.every(validEntry)
+    && new Set(oldEntries.map(cashEntryId)).size === oldEntries.length
+    ? oldEntries.map((entry, index) => ({ ...entry, id: cashEntryId(entry, index) }))
+    : seedEntries();
   const oldDues = data?.dues;
   dues = Array.isArray(oldDues) && oldDues.every(validDue)
     && new Set(oldDues.map(due => due.id)).size === oldDues.length
@@ -137,6 +148,8 @@ function makeRow(entry) {
   const row = make('li', 'entry', '');
   const income = entry.type === 'income';
   row.dataset.type = entry.type;
+  row.id = 'cash-' + entry.id;
+  row.tabIndex = -1;
   const icon = make('span', 'entry-icon', income ? '↙' : '↗');
   icon.setAttribute('aria-hidden', 'true');
   const description = make('div', '', '');
@@ -144,7 +157,12 @@ function makeRow(entry) {
     make('strong', 'entry-desc', entry.description),
     make('small', 'entry-detail', (income ? 'Income' : 'Expense') + ' · ' + dayFormat.format(new Date(entry.date + 'T12:00:00')))
   );
-  row.append(icon, description, make('strong', 'entry-amount', formatAmount(income ? entry.amount : -entry.amount)));
+  const actions = make('div', 'record-actions', '');
+  actions.append(
+    action('Edit', 'edit-entry', 'entry for ' + entry.description, () => openEntryEditor(entry.id)),
+    action('Delete', 'delete-entry', 'entry for ' + entry.description, () => openEntryDelete(entry.id))
+  );
+  row.append(icon, description, make('strong', 'entry-amount', formatAmount(income ? entry.amount : -entry.amount)), actions);
   return row;
 }
 
@@ -229,7 +247,9 @@ function render() {
   $('expense').textContent = formatAmount(totals.expense);
   $('net').textContent = formatAmount(totals.income - totals.expense);
   $('entry-count').textContent = entries.length === 1 ? '1 entry' : entries.length + ' entries';
-  $('entries').replaceChildren(...[...entries].sort((a, b) => b.date.localeCompare(a.date)).map(makeRow));
+  $('entries').replaceChildren(...(entries.length
+    ? [...entries].sort((a, b) => b.date.localeCompare(a.date)).map(makeRow)
+    : [make('li', 'due-note', 'No income or expense entries yet.')]));
   $('to-collect').textContent = formatAmount(balances.collect);
   $('to-pay').textContent = formatAmount(balances.pay);
   $('due-count').textContent = openCount + ' open';
@@ -307,7 +327,7 @@ form.addEventListener('submit', event => {
     if (!validDue(due)) return;
     dues.unshift(due);
   } else {
-    const entry = { description, amount, type, date };
+    const entry = { id: crypto.randomUUID(), description, amount, type, date };
     if (!validEntry(entry)) return;
     entries.unshift(entry);
   }
@@ -438,17 +458,75 @@ editDueForm.addEventListener('submit', event => {
 
 $('cancel-edit-due').addEventListener('click', () => editDueDialog.close());
 
+function reportEntryChange(id, message) {
+  const saved = persist();
+  render();
+  $('entry-status').hidden = false;
+  status(message + (saved ? '' : ' Saved for this session.'), false, 'entry-status');
+  ($('cash-' + id) || $('recent-title')).focus();
+}
+
+function openEntryEditor(id) {
+  const entry = entries.find(item => item.id === id);
+  if (!entry) return;
+  editingEntryId = id;
+  $('edit-description').value = entry.description;
+  $('edit-entry-type').value = entry.type;
+  $('edit-entry-amount').value = (entry.amount / 100).toFixed(2);
+  $('edit-entry-date').max = localDate();
+  $('edit-entry-date').value = entry.date;
+  status('', false, 'edit-entry-status');
+  editEntryDialog.showModal();
+  $('edit-description').focus();
+}
+
+editEntryForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const entry = entries.find(item => item.id === editingEntryId);
+  if (!entry) {
+    status('This entry is no longer available.', true, 'edit-entry-status');
+    return;
+  }
+  const fields = new FormData(editEntryForm);
+  const changes = {
+    description: fields.get('description').trim(),
+    type: fields.get('type'),
+    amount: parseAmount(fields.get('amount')),
+    date: fields.get('date')
+  };
+  if (!validEntry(changes) || changes.date > localDate()) {
+    status('Enter a description, a positive amount and today’s date or an earlier date.', true, 'edit-entry-status');
+    return;
+  }
+  Object.assign(entry, changes);
+  editEntryDialog.close();
+  reportEntryChange(entry.id, 'Entry updated.');
+});
+
+$('cancel-edit-entry').addEventListener('click', () => editEntryDialog.close());
+
+function confirmDelete(target, title, description) {
+  pendingDelete = target;
+  $('delete-title').textContent = title;
+  $('delete-description').textContent = description;
+  deleteDialog.showModal();
+}
+
+function openEntryDelete(entryId) {
+  const entry = entries.find(item => item.id === entryId);
+  if (!entry) return;
+  confirmDelete({ entryId }, 'Delete entry?', 'Remove “' + entry.description + '” from the ledger?');
+}
+
 function openDelete(dueId, paymentId) {
   const due = dues.find(item => item.id === dueId);
   if (!due) return;
   const payment = due.payments.find(item => item.id === paymentId);
   if (paymentId && !payment) return;
-  pendingDelete = { dueId, paymentId };
-  $('delete-title').textContent = payment ? 'Delete payment?' : 'Delete entry?';
-  $('delete-description').textContent = payment
+  const description = payment
     ? 'Remove the ' + formatAmount(payment.amount) + ' payment for ' + due.person + '? The balance will be recalculated.'
     : 'Remove the entry for ' + due.person + (due.payments.length ? ' and all its recorded payments?' : '?');
-  deleteDialog.showModal();
+  confirmDelete({ dueId, paymentId }, payment ? 'Delete payment?' : 'Delete entry?', description);
 }
 
 deleteDialog.querySelector('form').addEventListener('submit', event => {
@@ -457,6 +535,12 @@ deleteDialog.querySelector('form').addEventListener('submit', event => {
   pendingDelete = undefined;
   deleteDialog.close();
   if (event.submitter?.value !== 'delete' || !target) return;
+  if (target.entryId) {
+    if (!entries.some(entry => entry.id === target.entryId)) return;
+    entries = entries.filter(entry => entry.id !== target.entryId);
+    reportEntryChange(target.entryId, 'Entry deleted.');
+    return;
+  }
   const due = dues.find(item => item.id === target.dueId);
   if (!due) return;
   if (target.paymentId) {
@@ -478,7 +562,9 @@ resetDialog.addEventListener('close', () => {
   entries = seedEntries();
   dues = seedDues();
   $('due-status').hidden = true;
+  $('entry-status').hidden = true;
   status('', false, 'due-status');
+  status('', false, 'entry-status');
   const saved = persist();
   render();
   resetEditor();

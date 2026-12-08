@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Try Hishab's ledger with sample data, without installing the Android app.">
   <title>Hishab · Browser demo</title>
-  <link rel="stylesheet" href="demo.css?v=4">
-  <script src="demo.js?v=4" defer></script>
+  <link rel="stylesheet" href="demo.css?v=5">
+  <script src="demo.js?v=5" defer></script>
 </head>
 <body>
   <header class="top">
@@ -53,9 +53,10 @@
         </section>
         <section class="activity panel" aria-labelledby="recent-title">
           <div class="section-title">
-            <h2 id="recent-title">Recent entries</h2>
+            <h2 id="recent-title" tabindex="-1">Recent entries</h2>
             <span id="entry-count"></span>
           </div>
+          <p id="entry-status" class="status" role="status" hidden></p>
           <ul id="entries" class="entry-list"></ul>
         </section>
       </div>
@@ -133,6 +134,25 @@
       <p id="edit-due-status" class="status" role="status"></p>
       <div class="payment-actions">
         <button type="button" id="cancel-edit-due">Cancel</button>
+        <button type="submit" class="save">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="edit-entry-dialog" aria-labelledby="edit-entry-title">
+    <h2 id="edit-entry-title">Edit income or expense</h2>
+    <form id="edit-entry-form" class="record-form">
+      <label for="edit-description">Description</label>
+      <input id="edit-description" name="description" type="text" maxlength="80" required>
+      <div class="fields">
+        <div><label for="edit-entry-type">Entry type</label><select id="edit-entry-type" name="type"><option value="income">Income</option><option value="expense">Expense</option></select></div>
+        <div><label for="edit-entry-amount">Amount (BDT)</label><input id="edit-entry-amount" name="amount" type="text" inputmode="decimal" maxlength="11" required></div>
+      </div>
+      <div class="fields">
+        <div><label for="edit-entry-date">Date</label><input id="edit-entry-date" name="date" type="date" required></div>
+      </div>
+      <p id="edit-entry-status" class="status" role="status"></p>
+      <div class="payment-actions">
+        <button type="button" id="cancel-edit-entry">Cancel</button>
         <button type="submit" class="save">Save changes</button>
       </div>
     </form>

@@ -63,7 +63,7 @@ h1 { font-size:clamp(2.45rem, 7vw, 3.5rem); letter-spacing:-.07em; line-height:1
 .payment-item { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 10px; padding:4px 0; }
 .payment-item-actions { display:flex; gap:5px; }
 .payment-item button { min-height:30px; font-size:.74rem; }
-.delete-due,.delete-payment { color:#8b3c2e; }
+.delete-entry,.delete-due,.delete-payment { color:#8b3c2e; }
 .delete-confirm { background:#923e31; border-color:#923e31; color:white; }
 .editor h2 { margin-bottom:15px; }
 fieldset { padding:0; margin:0 0 14px; border:0; }
@@ -92,7 +92,7 @@ dialog h2 { font-size:1.2rem; }
 dialog p { margin:9px 0 15px; color:var(--muted); font-size:.88rem; }
 dialog form { display:flex; justify-content:flex-end; gap:8px; }
 dialog .record-form { display:block; }
-#edit-due-form { margin-top:14px; }
+#edit-due-form,#edit-entry-form { margin-top:14px; }
 .payment-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:10px; }
 @media (max-width:730px) {
   .workspace { grid-template-columns:minmax(0,1fr); }
