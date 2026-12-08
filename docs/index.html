@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Try Hishab's ledger with sample data, without installing the Android app.">
   <title>Hishab · Browser demo</title>
-  <link rel="stylesheet" href="demo.css?v=3">
-  <script src="demo.js?v=3" defer></script>
+  <link rel="stylesheet" href="demo.css?v=4">
+  <script src="demo.js?v=4" defer></script>
 </head>
 <body>
   <header class="top">
@@ -44,7 +44,7 @@
         </div>
         <section class="obligations panel" id="dues" aria-labelledby="dues-title">
           <div class="section-title">
-            <h2 id="dues-title">Loans &amp; dues</h2>
+            <h2 id="dues-title" tabindex="-1">Loans &amp; dues</h2>
             <span id="due-count"></span>
           </div>
           <p class="due-note">Payments update the remaining balance and this month’s cash totals.</p>
@@ -104,14 +104,45 @@
   <dialog id="payment-dialog" aria-labelledby="payment-title" aria-describedby="payment-summary">
     <h2 id="payment-title">Record payment</h2>
     <p id="payment-summary"></p>
-    <form id="payment-form">
-      <label for="payment-amount">Amount (BDT)</label>
-      <input id="payment-amount" name="amount" type="text" inputmode="decimal" maxlength="11" placeholder="0.00" required>
+    <form id="payment-form" class="record-form">
+      <div class="fields">
+        <div><label for="payment-amount">Amount (BDT)</label><input id="payment-amount" name="amount" type="text" inputmode="decimal" maxlength="11" placeholder="0.00" required></div>
+        <div><label for="payment-date">Payment date</label><input id="payment-date" name="date" type="date" required></div>
+      </div>
       <p id="payment-status" class="status" role="status"></p>
       <div class="payment-actions">
         <button type="button" id="cancel-payment">Cancel</button>
         <button type="submit" class="save">Save payment</button>
       </div>
+    </form>
+  </dialog>
+  <dialog id="edit-due-dialog" aria-labelledby="edit-due-title">
+    <h2 id="edit-due-title">Edit loan or due</h2>
+    <form id="edit-due-form" class="record-form">
+      <label for="edit-person">Person or business</label>
+      <input id="edit-person" name="person" type="text" maxlength="80" required>
+      <div class="fields">
+        <div><label for="edit-kind">Entry type</label><select id="edit-kind" name="kind"><option value="loan">Loan</option><option value="due">Due</option></select></div>
+        <div><label for="edit-direction">Direction</label><select id="edit-direction" name="direction"><option value="collect">To collect</option><option value="pay">To pay</option></select></div>
+      </div>
+      <div class="fields">
+        <div><label for="edit-amount">Total amount (BDT)</label><input id="edit-amount" name="amount" type="text" inputmode="decimal" maxlength="11" required></div>
+        <div><label for="edit-date">Entry date</label><input id="edit-date" name="date" type="date"></div>
+      </div>
+      <p id="edit-due-paid" class="due-note"></p>
+      <p id="edit-due-status" class="status" role="status"></p>
+      <div class="payment-actions">
+        <button type="button" id="cancel-edit-due">Cancel</button>
+        <button type="submit" class="save">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
+    <h2 id="delete-title">Delete entry?</h2>
+    <p id="delete-description"></p>
+    <form method="dialog">
+      <button value="cancel" autofocus>Cancel</button>
+      <button value="delete" class="delete-confirm">Delete</button>
     </form>
   </dialog>
 </body>

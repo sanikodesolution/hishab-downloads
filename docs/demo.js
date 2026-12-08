@@ -13,7 +13,13 @@ const dateInput = $('date');
 const resetDialog = $('reset-dialog');
 const paymentDialog = $('payment-dialog');
 const paymentForm = $('payment-form');
+const editDueDialog = $('edit-due-dialog');
+const editDueForm = $('edit-due-form');
+const deleteDialog = $('delete-dialog');
 let activeDueId;
+let activePaymentId;
+let editingDueId;
+let pendingDelete;
 
 function localDate(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
@@ -36,13 +42,13 @@ function seedDues() {
   const priorMonth = localDate(new Date(now.getFullYear(), now.getMonth(), 0));
   return [
     { id: 'maya-studio', person: 'Maya Studio', kind: 'due', direction: 'collect',
-      amount: 1200000, payments: [{ amount: 300000, date: priorMonth }] },
+      amount: 1200000, payments: [{ id: 'legacy-0', amount: 300000, date: priorMonth }] },
     { id: 'arif-hasan', person: 'Arif Hasan', kind: 'loan', direction: 'collect',
       amount: 800000, payments: [] },
     { id: 'paper-trail', person: 'Paper Trail', kind: 'due', direction: 'pay',
       amount: 350000, payments: [] },
     { id: 'nabila-khan', person: 'Nabila Khan', kind: 'loan', direction: 'pay',
-      amount: 600000, payments: [{ amount: 100000, date: priorMonth }] }
+      amount: 600000, payments: [{ id: 'legacy-0', amount: 100000, date: priorMonth }] }
   ];
 }
 
@@ -69,13 +75,23 @@ function remaining(due) {
   return due.amount - paid(due);
 }
 
+function validId(id) {
+  return typeof id === 'string' && /^[a-z0-9-]{1,64}$/.test(id);
+}
+
+function paymentId(payment, index) {
+  return payment.id ?? 'legacy-' + index;
+}
+
 function validDue(due) {
-  return due && typeof due.id === 'string' && /^[a-z0-9-]{1,64}$/.test(due.id)
+  return due && validId(due.id)
     && typeof due.person === 'string' && due.person.trim().length > 0 && due.person.length <= 80
     && ['loan', 'due'].includes(due.kind) && ['collect', 'pay'].includes(due.direction)
     && (due.date === undefined || validDate(due.date))
     && validAmount(due.amount) && Array.isArray(due.payments)
-    && due.payments.every(payment => payment && validAmount(payment.amount) && validDate(payment.date))
+    && due.payments.every((payment, index) => payment && validId(paymentId(payment, index))
+      && validAmount(payment.amount) && validDate(payment.date))
+    && new Set(due.payments.map(paymentId)).size === due.payments.length
     && remaining(due) >= 0;
 }
 
@@ -86,8 +102,13 @@ function loadDemo(raw) {
   const oldEntries = Array.isArray(data) ? data : data?.entries;
   entries = Array.isArray(oldEntries) && oldEntries.every(validEntry) ? oldEntries : seedEntries();
   const oldDues = data?.dues;
-  dues = Array.isArray(oldDues) && oldDues.length > 0 && oldDues.every(validDue)
-    && new Set(oldDues.map(due => due.id)).size === oldDues.length ? oldDues : seedDues();
+  dues = Array.isArray(oldDues) && oldDues.every(validDue)
+    && new Set(oldDues.map(due => due.id)).size === oldDues.length
+    ? oldDues.map(due => ({
+      ...due,
+      payments: due.payments.map((payment, index) => ({ ...payment, id: paymentId(payment, index) }))
+    }))
+    : seedDues();
 }
 
 try {
@@ -127,6 +148,14 @@ function makeRow(entry) {
   return row;
 }
 
+function action(label, className, context, callback) {
+  const button = make('button', className, label);
+  button.type = 'button';
+  button.setAttribute('aria-label', label + ' ' + context);
+  button.addEventListener('click', callback);
+  return button;
+}
+
 function makeDueRow(due) {
   const balance = remaining(due);
   const row = make('li', 'due-row', '');
@@ -145,23 +174,35 @@ function makeDueRow(due) {
   amount.append(make('small', '', balance ? 'Remaining' : 'Settled'));
   row.append(detail, amount);
 
+  const actions = make('div', 'record-actions', '');
+  if (balance) {
+    actions.append(action('Record payment', 'record-payment', 'for ' + due.person, () => openPayment(due.id)));
+  }
+  actions.append(
+    action('Edit', 'edit-due', 'entry for ' + due.person, () => openDueEditor(due.id)),
+    action('Delete', 'delete-due', 'entry for ' + due.person, () => openDelete(due.id))
+  );
+  row.append(actions);
   if (due.payments.length) {
     const history = make('details', 'payment-history', '');
     const items = make('ul', '', '');
     for (const payment of [...due.payments].reverse()) {
-      items.append(make('li', '', dayFormat.format(new Date(payment.date + 'T12:00:00')) + ' · ' + formatAmount(payment.amount)));
+      const label = dayFormat.format(new Date(payment.date + 'T12:00:00')) + ' · ' + formatAmount(payment.amount);
+      const context = 'payment for ' + due.person + ' (' + label + ')';
+      const item = make('li', 'payment-item', '');
+      item.dataset.paymentId = payment.id;
+      const paymentActions = make('span', 'payment-item-actions', '');
+      paymentActions.append(
+        action('Edit', 'edit-payment', context, () => openPayment(due.id, payment.id)),
+        action('Delete', 'delete-payment', context, () => openDelete(due.id, payment.id))
+      );
+      item.append(make('span', 'payment-label', label), paymentActions);
+      items.append(item);
     }
     history.append(make('summary', '', 'Payment history'), items);
     row.append(history);
   } else {
     row.append(make('span', 'payment-history', 'No payments yet'));
-  }
-  if (balance) {
-    const button = make('button', 'record-payment', 'Record payment');
-    button.type = 'button';
-    button.setAttribute('aria-label', 'Record payment for ' + due.person);
-    button.addEventListener('click', () => openPayment(due.id));
-    row.append(button);
   }
   return row;
 }
@@ -192,7 +233,7 @@ function render() {
   $('to-collect').textContent = formatAmount(balances.collect);
   $('to-pay').textContent = formatAmount(balances.pay);
   $('due-count').textContent = openCount + ' open';
-  $('due-list').replaceChildren(...dues.map(makeDueRow));
+  $('due-list').replaceChildren(...(dues.length ? dues.map(makeDueRow) : [make('li', 'due-note', 'No loans or dues yet.')]));
 }
 
 function status(text, error = false, id = 'form-status') {
@@ -282,14 +323,36 @@ form.addEventListener('submit', event => {
   }
 });
 
-function openPayment(id) {
+function reportDueChange(id, message, showHistory = false) {
+  const saved = persist();
+  render();
+  $('due-status').hidden = false;
+  status(message + (saved ? '' : ' Saved for this session.'), false, 'due-status');
+  const row = $('due-' + id);
+  if (showHistory && row) {
+    const history = row.querySelector('details.payment-history');
+    if (history) history.open = true;
+  }
+  (row || $('dues-title')).focus();
+}
+
+function openPayment(id, paymentId) {
   const due = dues.find(item => item.id === id);
-  if (!due || remaining(due) <= 0) return;
+  if (!due) return;
+  const payment = due.payments.find(item => item.id === paymentId);
+  if (paymentId ? !payment : remaining(due) <= 0) return;
   activeDueId = due.id;
+  activePaymentId = paymentId;
   paymentForm.reset();
   status('', false, 'payment-status');
-  $('payment-summary').textContent = (due.direction === 'collect' ? 'Collect from ' : 'Pay to ')
-    + due.person + ' · ' + formatAmount(remaining(due)) + ' remaining';
+  $('payment-title').textContent = payment ? 'Edit payment' : 'Record payment';
+  $('payment-summary').textContent = payment
+    ? due.person + ' · Up to ' + formatAmount(remaining(due) + payment.amount)
+    : (due.direction === 'collect' ? 'Collect from ' : 'Pay to ')
+      + due.person + ' · ' + formatAmount(remaining(due)) + ' remaining';
+  $('payment-amount').value = payment ? (payment.amount / 100).toFixed(2) : '';
+  $('payment-date').max = localDate();
+  $('payment-date').value = payment?.date || localDate();
   paymentDialog.showModal();
   $('payment-amount').focus();
 }
@@ -298,26 +361,113 @@ paymentForm.addEventListener('submit', event => {
   event.preventDefault();
   const fields = new FormData(paymentForm);
   const due = dues.find(item => item.id === activeDueId);
+  const payment = due?.payments.find(item => item.id === activePaymentId);
   const amount = parseAmount(fields.get('amount'));
-  if (!due || remaining(due) <= 0) {
+  const date = fields.get('date');
+  if (!due || (activePaymentId && !payment)) {
+    status('This entry or payment is no longer available.', true, 'payment-status');
+    return;
+  }
+  const available = remaining(due) + (payment?.amount || 0);
+  if (available <= 0) {
     status('This balance is already settled.', true, 'payment-status');
     return;
   }
-  if (!validAmount(amount) || amount > remaining(due)) {
-    status('Enter an amount between ৳0.01 and ' + formatAmount(remaining(due)) + '.', true, 'payment-status');
+  if (!validAmount(amount) || amount > available) {
+    status('Enter an amount between ৳0.01 and ' + formatAmount(available) + '.', true, 'payment-status');
     return;
   }
-  due.payments.push({ amount, date: localDate() });
-  const saved = persist();
+  if (!validDate(date) || date > localDate()) {
+    status('Choose today or an earlier payment date.', true, 'payment-status');
+    return;
+  }
+  if (payment) {
+    payment.amount = amount;
+    payment.date = date;
+  } else {
+    due.payments.push({ id: crypto.randomUUID(), amount, date });
+  }
   paymentDialog.close();
-  render();
-  $('due-status').hidden = false;
-  status(due.person + ' · ' + (remaining(due) ? formatAmount(remaining(due)) + ' remaining.' : 'Settled.')
-    + (saved ? '' : ' Saved for this session.'), false, 'due-status');
-  (document.querySelector('#due-' + due.id + ' .record-payment') || $('due-' + due.id)).focus();
+  reportDueChange(due.id, due.person + ' · '
+    + (remaining(due) ? formatAmount(remaining(due)) + ' remaining.' : 'Settled.'), Boolean(payment));
 });
 
 $('cancel-payment').addEventListener('click', () => paymentDialog.close());
+
+function openDueEditor(id) {
+  const due = dues.find(item => item.id === id);
+  if (!due) return;
+  editingDueId = id;
+  $('edit-person').value = due.person;
+  $('edit-kind').value = due.kind;
+  $('edit-direction').value = due.direction;
+  $('edit-amount').value = (due.amount / 100).toFixed(2);
+  $('edit-date').max = localDate();
+  $('edit-date').value = due.date || '';
+  $('edit-due-paid').textContent = paid(due)
+    ? 'Already paid ' + formatAmount(paid(due)) + '. Changing direction also moves the recorded payments between income and expenses.'
+    : '';
+  status('', false, 'edit-due-status');
+  editDueDialog.showModal();
+  $('edit-person').focus();
+}
+
+editDueForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const due = dues.find(item => item.id === editingDueId);
+  if (!due) {
+    status('This entry is no longer available.', true, 'edit-due-status');
+    return;
+  }
+  const fields = new FormData(editDueForm);
+  const person = fields.get('person').trim();
+  const amount = parseAmount(fields.get('amount'));
+  const date = fields.get('date') || undefined;
+  if (!person || !validAmount(amount) || (date && (!validDate(date) || date > localDate()))) {
+    status('Enter a name, a positive amount, and a valid date if provided.', true, 'edit-due-status');
+    return;
+  }
+  if (amount < paid(due)) {
+    status('Total must be at least ' + formatAmount(paid(due)) + ' to cover the recorded payments.', true, 'edit-due-status');
+    return;
+  }
+  Object.assign(due, { person, amount, date, kind: fields.get('kind'), direction: fields.get('direction') });
+  editDueDialog.close();
+  reportDueChange(due.id, 'Entry updated. ' + formatAmount(remaining(due)) + ' remaining.');
+});
+
+$('cancel-edit-due').addEventListener('click', () => editDueDialog.close());
+
+function openDelete(dueId, paymentId) {
+  const due = dues.find(item => item.id === dueId);
+  if (!due) return;
+  const payment = due.payments.find(item => item.id === paymentId);
+  if (paymentId && !payment) return;
+  pendingDelete = { dueId, paymentId };
+  $('delete-title').textContent = payment ? 'Delete payment?' : 'Delete entry?';
+  $('delete-description').textContent = payment
+    ? 'Remove the ' + formatAmount(payment.amount) + ' payment for ' + due.person + '? The balance will be recalculated.'
+    : 'Remove the entry for ' + due.person + (due.payments.length ? ' and all its recorded payments?' : '?');
+  deleteDialog.showModal();
+}
+
+deleteDialog.querySelector('form').addEventListener('submit', event => {
+  event.preventDefault();
+  const target = pendingDelete;
+  pendingDelete = undefined;
+  deleteDialog.close();
+  if (event.submitter?.value !== 'delete' || !target) return;
+  const due = dues.find(item => item.id === target.dueId);
+  if (!due) return;
+  if (target.paymentId) {
+    if (!due.payments.some(payment => payment.id === target.paymentId)) return;
+    due.payments = due.payments.filter(payment => payment.id !== target.paymentId);
+    reportDueChange(due.id, 'Payment deleted. ' + formatAmount(remaining(due)) + ' remaining.', true);
+  } else {
+    dues = dues.filter(item => item.id !== due.id);
+    reportDueChange(due.id, 'Entry deleted.');
+  }
+});
 
 $('reset-open').addEventListener('click', () => {
   resetDialog.returnValue = '';

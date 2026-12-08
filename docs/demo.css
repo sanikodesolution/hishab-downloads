@@ -1,7 +1,7 @@
 * { box-sizing: border-box; }
 :root { color-scheme: light; --ink:#21332a; --muted:#52675b; --green:#23573f; --mint:#e5efdf; --border:#dbe5d9; --paper:#f5f7f1; font-family: system-ui, "Segoe UI", sans-serif; color:var(--ink); background:var(--paper); }
 body { margin:0; }
-button,input { font:inherit; }
+button,input,select { font:inherit; }
 a { color:inherit; }
 button { cursor:pointer; }
 :focus-visible { outline:3px solid #548364; outline-offset:3px; }
@@ -56,10 +56,15 @@ h1 { font-size:clamp(2.45rem, 7vw, 3.5rem); letter-spacing:-.07em; line-height:1
 .due-person { display:block; font-size:.93rem; overflow-wrap:anywhere; }
 .due-amount { font-weight:750; color:var(--green); text-align:right; overflow-wrap:anywhere; }
 .due-totals,.due-amount small { font-size:.75rem; color:var(--muted); font-weight:500; display:block; margin-top:3px; overflow-wrap:anywhere; }
-.record-payment { justify-self:end; }
-.payment-history { font-size:.76rem; color:var(--muted); align-self:center; }
+.record-actions { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+.payment-history { grid-column:1 / -1; font-size:.76rem; color:var(--muted); align-self:center; }
 .payment-history summary { cursor:pointer; }
-.payment-history ul { margin:3px 0 0; padding-left:16px; }
+.payment-history ul { list-style:none; margin:5px 0 0; padding:0; }
+.payment-item { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 10px; padding:4px 0; }
+.payment-item-actions { display:flex; gap:5px; }
+.payment-item button { min-height:30px; font-size:.74rem; }
+.delete-due,.delete-payment { color:#8b3c2e; }
+.delete-confirm { background:#923e31; border-color:#923e31; color:white; }
 .editor h2 { margin-bottom:15px; }
 fieldset { padding:0; margin:0 0 14px; border:0; }
 legend,form label { display:block; margin-bottom:6px; font-size:.8rem; font-weight:700; }
@@ -70,7 +75,7 @@ legend,form label { display:block; margin-bottom:6px; font-size:.8rem; font-weig
 .segmented span { display:block; text-align:center; padding:8px 4px; border-radius:7px; cursor:pointer; }
 .segmented input:checked + span { color:var(--green); background:#fff; box-shadow:0 1px 4px #264a2820; }
 .segmented input:focus-visible + span { outline:2px solid #548364; }
-input:not([type=radio]) { display:block; width:100%; min-width:0; min-height:42px; border:1px solid var(--border); background:#fbfdf9; border-radius:9px; color:var(--ink); padding:8px 9px; font-size:.92rem; }
+input:not([type=radio]),select { display:block; width:100%; min-width:0; min-height:42px; border:1px solid var(--border); background:#fbfdf9; border-radius:9px; color:var(--ink); padding:8px 9px; font-size:.92rem; }
 .fields { display:grid; grid-template-columns:1fr 1.14fr; gap:9px; margin-top:14px; }
 button { border:1px solid var(--border); border-radius:9px; color:var(--green); background:#fff; min-height:36px; padding:6px 10px; font-size:.84rem; font-weight:700; }
 .save { background:#286046; color:white; border-color:#286046; }
@@ -81,12 +86,13 @@ button:hover,.download:hover { filter:brightness(.96); }
 .status a { font-weight:700; white-space:nowrap; }
 .reset-area { margin-top:10px; border-top:1px solid #e8eee6; padding-top:11px; }
 #reset-open { border:0; padding-inline:0; min-height:30px; }
-dialog { width:min(calc(100% - 36px),360px); border:1px solid var(--border); border-radius:16px; padding:21px; color:var(--ink); }
+dialog { width:min(calc(100% - 36px),360px); max-height:calc(100% - 36px); border:1px solid var(--border); border-radius:16px; padding:21px; color:var(--ink); }
 dialog::backdrop { background:#172e23a0; }
 dialog h2 { font-size:1.2rem; }
 dialog p { margin:9px 0 15px; color:var(--muted); font-size:.88rem; }
 dialog form { display:flex; justify-content:flex-end; gap:8px; }
-#payment-form { display:block; }
+dialog .record-form { display:block; }
+#edit-due-form { margin-top:14px; }
 .payment-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:10px; }
 @media (max-width:730px) {
   .workspace { grid-template-columns:minmax(0,1fr); }
