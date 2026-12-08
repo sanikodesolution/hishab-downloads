@@ -225,16 +225,14 @@ function makeDueRow(due) {
   return row;
 }
 
-function render() {
-  const today = localDate();
-  const month = today.slice(0, 7);
+function summarize(cashEntries, obligations, month) {
   const totals = { income: 0, expense: 0 };
-  for (const entry of entries) {
+  for (const entry of cashEntries) {
     if (entry.date.startsWith(month)) totals[entry.type] += entry.amount;
   }
   const balances = { collect: 0, pay: 0 };
   let openCount = 0;
-  for (const due of dues) {
+  for (const due of obligations) {
     const balance = remaining(due);
     balances[due.direction] += balance;
     if (balance > 0) openCount++;
@@ -242,6 +240,11 @@ function render() {
       if (payment.date.startsWith(month)) totals[due.direction === 'collect' ? 'income' : 'expense'] += payment.amount;
     }
   }
+  return { totals, balances, openCount };
+}
+
+function render() {
+  const { totals, balances, openCount } = summarize(entries, dues, localDate().slice(0, 7));
   $('month').textContent = monthFormat.format(new Date());
   $('income').textContent = formatAmount(totals.income);
   $('expense').textContent = formatAmount(totals.expense);

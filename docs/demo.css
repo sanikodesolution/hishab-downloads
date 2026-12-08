@@ -19,7 +19,11 @@ main { padding-block:40px 54px; }
 h1 { font-size:clamp(2.45rem, 7vw, 3.5rem); letter-spacing:-.07em; line-height:1.04; }
 #month { margin-top:9px; color:var(--muted); font-size:1rem; }
 .demo-label { align-self:center; white-space:nowrap; background:var(--mint); padding:7px 11px; border-radius:100px; color:#305641; font-size:.77rem; font-weight:750; }
-.demo-note { color:var(--muted); font-size:.88rem; margin:17px 0 22px; line-height:1.5; }
+.overview-tools { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:9px 16px; margin:17px 0 22px; }
+.demo-note { color:var(--muted); font-size:.88rem; line-height:1.5; }
+.export-actions { display:flex; gap:6px; flex-wrap:wrap; }
+.export-actions button:disabled { opacity:.6; cursor:wait; }
+#export-status { flex-basis:100%; min-height:0; margin:0; }
 .workspace { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(295px,1fr); gap:20px; align-items:start; }
 .ledger { min-width:0; display:grid; gap:20px; }
 .hero { border-radius:20px; padding:23px 24px 20px; overflow:hidden; position:relative; isolation:isolate; color:#f6faee; background:#204a37; }
