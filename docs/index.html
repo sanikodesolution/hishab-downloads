@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Try Hishab's ledger with sample data, without installing the Android app.">
+  <title>Hishab · Browser demo</title>
+  <link rel="stylesheet" href="demo.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="./" aria-label="Hishab demo"><i aria-hidden="true"></i>Hishab</a>
+      <a class="download" href="https://github.com/sanikodesolution/hishab-downloads/releases/download/v0.2.0/Hishab-v0.2.0-direct.apk">Android APK <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main>
+    <header class="intro">
+      <div>
+        <h1>Overview</h1>
+        <p id="month"></p>
+      </div>
+      <span class="demo-label">Browser demo</span>
+    </header>
+    <p class="demo-note">Try Hishab with sample data. Use test entries only. Changes stay in this browser.</p>
+    <div class="workspace">
+      <div class="ledger">
+        <section class="hero" aria-labelledby="net-title">
+          <h2 id="net-title">Net cash this month</h2>
+          <strong id="net" class="net">৳0.00</strong>
+          <div class="split">
+            <div><span><b aria-hidden="true">↙</b> Income</span><strong id="income">৳0.00</strong></div>
+            <div><span><b aria-hidden="true">↗</b> Expenses</span><strong id="expense">৳0.00</strong></div>
+          </div>
+        </section>
+        <section class="activity panel" aria-labelledby="recent-title">
+          <div class="section-title">
+            <h2 id="recent-title">Recent entries</h2>
+            <span id="entry-count"></span>
+          </div>
+          <ul id="entries" class="entry-list"></ul>
+        </section>
+      </div>
+      <section class="panel editor" aria-labelledby="add-title">
+        <h2 id="add-title">Add entry</h2>
+        <form id="entry-form">
+          <fieldset>
+            <legend>Entry type</legend>
+            <div class="segmented">
+              <label><input type="radio" name="type" value="expense" checked><span>Expense</span></label>
+              <label><input type="radio" name="type" value="income"><span>Income</span></label>
+            </div>
+          </fieldset>
+          <label for="description">Description</label>
+          <input id="description" name="description" type="text" maxlength="80" placeholder="e.g. Studio supplies" required>
+          <div class="fields">
+            <div><label for="amount">Amount (BDT)</label><input id="amount" name="amount" type="text" inputmode="decimal" maxlength="11" placeholder="0.00" required></div>
+            <div><label for="date">Date</label><input id="date" name="date" type="date" required></div>
+          </div>
+          <button class="save" type="submit">Save entry</button>
+          <p id="form-status" class="status" role="status"></p>
+        </form>
+        <div class="reset-area">
+          <button type="button" id="reset-open">Reset sample data</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="reset-dialog" aria-labelledby="reset-title">
+    <h2 id="reset-title">Reset this demo?</h2>
+    <p>This removes your test entries and brings back the samples.</p>
+    <form method="dialog">
+      <button value="cancel" autofocus>Cancel</button>
+      <button value="reset" class="save">Reset demo</button>
+    </form>
+  </dialog>
+</body>
+</html>
