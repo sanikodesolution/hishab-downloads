@@ -5,10 +5,11 @@ let pdfLibrary;
 
 function exportSnapshot() {
   const view = ledgerView();
-  const period = view.filtered ? (view.from || 'start') + '_to_' + (view.to || 'latest') : view.date;
+  const period = view.hasDateRange ? (view.from || 'start') + '_to_' + (view.to || 'latest') : view.date;
+  const suffix = (view.type ? '-' + view.type : '') + (view.query ? '-search' : '');
   return {
     ...view,
-    filename: 'Hishab-ledger-' + period,
+    filename: 'Hishab-ledger-' + period + suffix,
     cash: view.cash.map(entry => ({ ...entry })),
     obligations: view.obligations.map((due, index) => ({
       ...due, ref: String(index + 1), payments: due.payments.map(payment => ({ ...payment }))
@@ -42,8 +43,10 @@ function ledgerCsv(snapshot) {
   for (const due of snapshot.obligations) {
     const type = due.kind === 'loan' ? 'Loan' : 'Due';
     const direction = directionName(due.direction);
-    rows.push([type, due.id, '', due.date ?? '', due.person, direction,
-      decimal(due.amount), decimal(due.reportPaid), decimal(reportRemaining(due))]);
+    if (snapshot.type !== 'payment') {
+      rows.push([type, due.id, '', due.date ?? '', due.person, direction,
+        decimal(due.amount), decimal(due.reportPaid), decimal(reportRemaining(due))]);
+    }
     for (const payment of due.payments) {
       rows.push(['Payment', due.id + '/' + payment.id, due.id, payment.date, due.person,
         direction, decimal(payment.amount), '', '']);
@@ -95,7 +98,7 @@ function loadPdfLibrary() {
 }
 
 function pdfSections(snapshot) {
-  return [
+  const sections = [
     {
       title: 'Income and expenses',
       columns: [['Date', 75], ['Type', 76], ['Description', 272], ['Amount', 100]],
@@ -112,12 +115,19 @@ function pdfSections(snapshot) {
     },
     {
       title: 'Payments',
-      columns: [['Ref', 34], ['Date', 78], ['Party', 210], ['Direction', 101], ['Amount', 100]],
+      columns: snapshot.type === 'payment'
+        ? [['Date', 78], ['Party', 244], ['Direction', 101], ['Amount', 100]]
+        : [['Ref', 34], ['Date', 78], ['Party', 210], ['Direction', 101], ['Amount', 100]],
       rows: snapshot.obligations.flatMap(due => due.payments.map(payment => [
-        due.ref, payment.date, due.person, directionName(due.direction), formatAmount(payment.amount)
+        ...(snapshot.type === 'payment' ? [] : [due.ref]), payment.date, due.person,
+        directionName(due.direction), formatAmount(payment.amount)
       ]))
     }
   ];
+  if (snapshot.type === 'income' || snapshot.type === 'expense') return sections.slice(0, 1);
+  if (snapshot.type === 'loan' || snapshot.type === 'due') return sections.slice(1);
+  if (snapshot.type === 'payment') return sections.slice(2);
+  return sections;
 }
 
 function reportLines(context, value, maxWidth) {
@@ -185,19 +195,35 @@ function ledgerPdf(JsPdf, snapshot) {
     text('Hishab', margin, 35, 24, true, green);
     text('Ledger export · BDT · ' + snapshot.range + ' · Exported ' + snapshot.date, margin, 66, 10, false, muted);
     y = 91;
+    if (snapshot.type || snapshot.query) {
+      const labels = [];
+      if (snapshot.type) labels.push('Entry type: ' + entryTypeLabels[snapshot.type]);
+      if (snapshot.query) labels.push('Search: ' + snapshot.query);
+      context.font = '400 10px ' + fontFamily;
+      for (const line of reportLines(context, labels.join(' · '), width - 2 * margin)) {
+        text(line, margin, y, 10, false, muted);
+        y += 14;
+      }
+      y += 8;
+    }
     if (page !== 1) return;
-    text(snapshot.filtered ? 'Cash in date range' : 'Cash this month', margin, y, 10, true, green);
+    text(snapshot.filtered ? 'Cash for matching records' : 'Cash this month', margin, y, 10, true, green);
     text('Income ' + formatAmount(totals.income) + '   Expenses ' + formatAmount(totals.expense)
       + '   Net ' + formatAmount(totals.income - totals.expense), margin, y + 16, 10, false, ink, width - 2 * margin);
-    text('Outstanding balances' + (snapshot.to ? ' through ' + snapshot.to : ''), margin, y + 40, 10, true, green);
+    y += 40;
+    if (snapshot.type === 'income' || snapshot.type === 'expense') return;
+    text('Outstanding balances' + (snapshot.to ? ' through ' + snapshot.to : ''), margin, y, 10, true, green);
     text('To collect ' + formatAmount(balances.collect) + '   To pay ' + formatAmount(balances.pay),
-      margin, y + 56, 10, false, ink, width - 2 * margin);
-    y += 84;
-    if (!snapshot.filtered) return;
-    text('Loans and dues are included when the entry or a payment falls in the range.', margin, y, 9, false, muted);
-    text('Paid and remaining balances include payments ' + (snapshot.to ? 'through ' + snapshot.to : 'recorded to date') + '.',
-      margin, y + 14, 9, false, muted);
-    y += 38;
+      margin, y + 16, 10, false, ink, width - 2 * margin);
+    y += 44;
+    if (snapshot.hasDateRange) {
+      const note = snapshot.type === 'payment' ? 'Only payments in the date range are listed.'
+        : 'Loans and dues are included when the entry or a payment falls in the range.';
+      text(note, margin, y, 9, false, muted);
+      text('Paid and remaining balances include payments ' + (snapshot.to ? 'through ' + snapshot.to : 'recorded to date') + '.',
+        margin, y + 14, 9, false, muted);
+      y += 38;
+    }
   }
 
   function finishPage() {

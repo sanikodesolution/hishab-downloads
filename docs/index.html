@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Try Hishab's ledger with sample data, without installing the Android app.">
   <title>Hishab · Browser demo</title>
-  <link rel="stylesheet" href="demo.css?v=7">
-  <script src="demo.js?v=7" defer></script>
-  <script src="export.js?v=7" defer></script>
+  <link rel="stylesheet" href="demo.css?v=8">
+  <script src="demo.js?v=8" defer></script>
+  <script src="export.js?v=8" defer></script>
 </head>
 <body>
   <header class="top">
@@ -26,12 +26,23 @@
     </header>
     <p class="demo-note">Try Hishab with sample data. Use test entries only. Changes stay in this browser.</p>
     <div class="overview-tools panel">
-      <form id="date-filter" aria-label="Filter by date">
+      <form id="ledger-filter" aria-label="Filter ledger">
+        <div class="filter-search"><label for="filter-search">Search name or description</label><input id="filter-search" type="search" maxlength="80" placeholder="e.g. Maya Studio"></div>
+        <div class="filter-type"><label for="filter-type">Entry type</label>
+          <select id="filter-type">
+            <option value="">All types</option>
+            <option value="income">Income</option>
+            <option value="expense">Expense</option>
+            <option value="loan">Loan</option>
+            <option value="due">Due</option>
+            <option value="payment">Payment</option>
+          </select>
+        </div>
         <div><label for="filter-from">From date</label><input id="filter-from" type="date"></div>
         <div><label for="filter-to">To date</label><input id="filter-to" type="date"></div>
         <div class="filter-actions">
-          <button type="submit" class="save">Apply filter</button>
-          <button type="button" id="clear-filter">Clear filter</button>
+          <button type="submit" class="save">Apply filters</button>
+          <button type="button" id="clear-filter">Clear filters</button>
         </div>
       </form>
       <div class="export-actions" aria-label="Export ledger">

@@ -23,7 +23,12 @@ let activePaymentId;
 let editingDueId;
 let editingEntryId;
 let pendingDelete;
-let dateRange = { from: '', to: '' };
+const entryTypeLabels = { income: 'Income', expense: 'Expense', loan: 'Loan', due: 'Due', payment: 'Payment' };
+let filters = { from: '', to: '', query: '', type: '' };
+
+function searchText(text) {
+  return text.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+}
 
 function localDate(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
@@ -208,7 +213,7 @@ function makeDueRow(due) {
   row.append(actions);
   if (due.payments.length) {
     const history = make('details', 'payment-history', '');
-    history.open = Boolean(dateRange.from || dateRange.to);
+    history.open = Boolean(filters.from || filters.to || filters.query || filters.type === 'payment');
     const items = make('ul', '', '');
     for (const payment of [...due.payments].reverse()) {
       const label = dayFormat.format(new Date(payment.date + 'T12:00:00')) + ' · ' + formatAmount(payment.amount);
@@ -226,21 +231,25 @@ function makeDueRow(due) {
     history.append(make('summary', '', 'Payment history'), items);
     row.append(history);
   } else {
-    row.append(make('span', 'payment-history', dateRange.from || dateRange.to ? 'No payments in this range' : 'No payments yet'));
+    row.append(make('span', 'payment-history', filters.from || filters.to ? 'No payments in this range' : 'No payments yet'));
   }
   return row;
 }
 
 function ledgerView() {
-  const { from, to } = dateRange;
-  const filtered = Boolean(from || to);
+  const { from, to, query, type } = filters;
+  const hasDateRange = Boolean(from || to);
+  const terms = searchText(query);
+  const filtered = Boolean(hasDateRange || terms || type);
   const inRange = date => Boolean(date) && (!from || date >= from) && (!to || date <= to);
-  const cash = entries.filter(entry => !filtered || inRange(entry.date))
+  const matches = name => !terms || searchText(name).includes(terms);
+  const cash = entries.filter(entry => (!type || entry.type === type) && matches(entry.description) && inRange(entry.date))
     .sort((a, b) => b.date.localeCompare(a.date));
   const obligations = [];
   for (const due of dues) {
-    const payments = due.payments.filter(payment => !filtered || inRange(payment.date));
-    if (filtered && !inRange(due.date) && !payments.length) continue;
+    if ((type && type !== due.kind && type !== 'payment') || !matches(due.person)) continue;
+    const payments = due.payments.filter(payment => inRange(payment.date));
+    if (!payments.length && (type === 'payment' || (hasDateRange && !inRange(due.date)))) continue;
     const reportPaid = paid({ payments: due.payments.filter(payment => !to || payment.date <= to) });
     obligations.push({ ...due, payments, reportPaid, canRecordPayment: remaining(due) > 0 });
   }
@@ -248,7 +257,8 @@ function ledgerView() {
   const cashFrom = filtered ? from : date.slice(0, 7) + '-01';
   const cashTo = filtered ? to : date.slice(0, 7) + '-31';
   const range = from && to ? from + ' to ' + to : from ? 'From ' + from : to ? 'Through ' + to : 'All dates';
-  return { date, from, to, filtered, range, cash, obligations, ...summarize(cash, obligations, cashFrom, cashTo) };
+  return { date, from, to, query, type, filtered, hasDateRange, range, cash, obligations,
+    ...summarize(cash, obligations, cashFrom, cashTo) };
 }
 
 function summarize(cashEntries, obligations, from, to) {
@@ -271,48 +281,52 @@ function summarize(cashEntries, obligations, from, to) {
 }
 
 function render() {
-  const { filtered, range, to, cash, obligations, totals, balances, openCount } = ledgerView();
+  const { filtered, hasDateRange, type, range, to, cash, obligations, totals, balances, openCount } = ledgerView();
   $('month').textContent = filtered ? range : monthFormat.format(new Date());
-  $('net-title').textContent = filtered ? 'Net cash in date range' : 'Net cash this month';
-  $('recent-title').textContent = filtered ? 'Income & expenses in date range' : 'Recent entries';
-  $('due-note').textContent = filtered
-    ? 'Loans and dues appear if their entry date or a payment falls in the range. Balances include all payments'
-      + (to ? ' through ' + to + '.' : ' recorded to date.')
-    : 'Payments update the remaining balance and this month’s cash totals.';
+  $('net-title').textContent = filtered ? 'Net cash for matching records' : 'Net cash this month';
+  $('recent-title').textContent = filtered ? 'Matching income & expenses' : 'Recent entries';
+  const balanceNote = 'Balances include all payments' + (to ? ' through ' + to + '.' : ' recorded to date.');
+  $('due-note').textContent = type === 'payment' ? 'Payments are shown under their loan or due. ' + balanceNote
+    : hasDateRange ? 'Loans and dues appear if their entry date or a payment falls in the range. ' + balanceNote
+      : filtered ? balanceNote : 'Payments update the remaining balance and this month’s cash totals.';
   $('income').textContent = formatAmount(totals.income);
   $('expense').textContent = formatAmount(totals.expense);
   $('net').textContent = formatAmount(totals.income - totals.expense);
   $('entry-count').textContent = cash.length === 1 ? '1 entry' : cash.length + ' entries';
   $('entries').replaceChildren(...(cash.length ? cash.map(makeRow) : [make('li', 'due-note',
-    filtered ? 'No income or expense entries in this range.' : 'No income or expense entries yet.')]));
+    filtered ? 'No matching income or expense entries.' : 'No income or expense entries yet.')]));
   $('to-collect').textContent = formatAmount(balances.collect);
   $('to-pay').textContent = formatAmount(balances.pay);
   $('due-count').textContent = openCount + ' open';
   $('due-list').replaceChildren(...(obligations.length ? obligations.map(makeDueRow) : [make('li', 'due-note',
-    filtered ? 'No loans, dues or payments in this range.' : 'No loans or dues yet.')]));
+    filtered ? 'No matching loans, dues or payments.' : 'No loans or dues yet.')]));
 }
 
-function applyDateRange(from, to) {
+function applyFilters() {
+  const from = $('filter-from').value;
+  const to = $('filter-to').value;
+  const query = $('filter-search').value.trim().replace(/\s+/g, ' ');
+  const type = $('filter-type').value;
   $('filter-status').hidden = false;
   if ((from && !validDate(from)) || (to && !validDate(to)) || (from && to && from > to)) {
     status('Enter valid dates with From on or before To. The previous filter still applies.', true, 'filter-status');
     return;
   }
-  dateRange = { from, to };
+  filters = { from, to, query, type };
   for (const id of ['due-status', 'entry-status', 'export-status']) $(id).hidden = true;
   status('');
   render();
-  status(from || to ? 'Date filter applied to the ledger and downloads.' : 'Date filter cleared.', false, 'filter-status');
+  status(from || to || query || type ? 'Filters applied to the ledger and downloads.' : 'Filters cleared.', false, 'filter-status');
 }
 
-$('date-filter').addEventListener('submit', event => {
+$('ledger-filter').addEventListener('submit', event => {
   event.preventDefault();
-  applyDateRange($('filter-from').value, $('filter-to').value);
+  applyFilters();
 });
 
 $('clear-filter').addEventListener('click', () => {
-  $('date-filter').reset();
-  applyDateRange('', '');
+  $('ledger-filter').reset();
+  applyFilters();
 });
 
 function status(text, error = false, id = 'form-status') {
@@ -397,7 +411,7 @@ form.addEventListener('submit', event => {
   const entryName = due ? (due.kind === 'loan' ? 'Loan' : 'Due') : 'Entry';
   const visible = $(due ? 'due-' + due.id : 'cash-' + entryId);
   status(entryName + (saved ? ' added.' : ' added for this session. Browser storage is unavailable.')
-    + (visible ? '' : ' It is outside the active date range.'));
+    + (visible ? '' : ' It is hidden by the active filters.'));
   if (due && visible) {
     const link = make('a', '', 'View ' + entryName.toLowerCase());
     link.href = '#due-' + due.id;
