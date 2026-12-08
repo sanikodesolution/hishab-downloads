@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Try Hishab's ledger with sample data, without installing the Android app.">
   <title>Hishab · Browser demo</title>
-  <link rel="stylesheet" href="demo.css?v=8">
-  <script src="demo.js?v=8" defer></script>
-  <script src="export.js?v=8" defer></script>
+  <link rel="stylesheet" href="demo.css?v=9">
+  <script src="demo.js?v=9" defer></script>
+  <script src="export.js?v=9" defer></script>
+  <script src="backup.js?v=9" defer></script>
 </head>
 <body>
   <header class="top">
@@ -116,12 +117,31 @@
           <button class="save" type="submit">Save entry</button>
           <p id="form-status" class="status" role="status"></p>
         </form>
+        <section class="backup-area" aria-labelledby="backup-title">
+          <h3 id="backup-title">Backup &amp; restore</h3>
+          <p class="due-note">The JSON backup includes your entire ledger. Restore replaces the ledger in this browser.</p>
+          <div class="backup-actions">
+            <button type="button" id="download-backup">Download JSON backup</button>
+            <button type="button" id="choose-backup">Restore JSON backup</button>
+          </div>
+          <input type="file" id="backup-file" accept=".json,application/json" hidden>
+          <p id="backup-status" class="status" role="status" hidden></p>
+        </section>
         <div class="reset-area">
           <button type="button" id="reset-open">Reset sample data</button>
         </div>
       </section>
     </div>
   </main>
+  <dialog id="restore-dialog" aria-labelledby="restore-title" aria-describedby="restore-counts restore-warning">
+    <h2 id="restore-title">Replace this browser’s ledger?</h2>
+    <p id="restore-counts"></p>
+    <p id="restore-warning">Restoring replaces all income, expenses, loans, dues and payments saved in this browser. Download a JSON backup first if you want to keep them.</p>
+    <form method="dialog">
+      <button value="cancel" autofocus>Cancel</button>
+      <button value="restore" class="delete-confirm">Replace ledger</button>
+    </form>
+  </dialog>
   <dialog id="reset-dialog" aria-labelledby="reset-title">
     <h2 id="reset-title">Reset this demo?</h2>
     <p>This removes your test entries and payments and brings back the samples.</p>

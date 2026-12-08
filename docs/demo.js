@@ -115,21 +115,29 @@ function validDue(due) {
 
 let entries = seedEntries();
 let dues = seedDues();
+function normalizeEntries(records) {
+  if (!Array.isArray(records) || !records.every(validEntry)
+    || new Set(records.map(cashEntryId)).size !== records.length) return null;
+  return records.map((entry, index) => ({
+    id: cashEntryId(entry, index), description: entry.description, amount: entry.amount, type: entry.type, date: entry.date
+  }));
+}
+
+function normalizeDues(records) {
+  if (!Array.isArray(records) || !records.every(validDue)
+    || new Set(records.map(due => due.id)).size !== records.length) return null;
+  return records.map(due => ({
+    id: due.id, person: due.person, kind: due.kind, direction: due.direction, amount: due.amount, date: due.date,
+    payments: due.payments.map((payment, index) => ({
+      id: paymentId(payment, index), amount: payment.amount, date: payment.date
+    }))
+  }));
+}
+
 function loadDemo(raw) {
   const data = JSON.parse(raw);
-  const oldEntries = Array.isArray(data) ? data : data?.entries;
-  entries = Array.isArray(oldEntries) && oldEntries.every(validEntry)
-    && new Set(oldEntries.map(cashEntryId)).size === oldEntries.length
-    ? oldEntries.map((entry, index) => ({ ...entry, id: cashEntryId(entry, index) }))
-    : seedEntries();
-  const oldDues = data?.dues;
-  dues = Array.isArray(oldDues) && oldDues.every(validDue)
-    && new Set(oldDues.map(due => due.id)).size === oldDues.length
-    ? oldDues.map(due => ({
-      ...due,
-      payments: due.payments.map((payment, index) => ({ ...payment, id: paymentId(payment, index) }))
-    }))
-    : seedDues();
+  entries = normalizeEntries(Array.isArray(data) ? data : data?.entries) ?? seedEntries();
+  dues = normalizeDues(data?.dues) ?? seedDues();
 }
 
 try {
@@ -334,9 +342,9 @@ function status(text, error = false, id = 'form-status') {
   $(id).dataset.error = String(error);
 }
 
-function persist() {
+function persist(ledger = { entries, dues }) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ entries, dues }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ledger));
     return true;
   } catch {
     return false;

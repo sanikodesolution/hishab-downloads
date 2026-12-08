@@ -90,6 +90,11 @@ button:hover,.download:hover { filter:brightness(.96); }
 .status { min-height:1.2em; margin-top:9px; color:var(--green); font-size:.78rem; }
 .status[data-error=true] { color:#8c432d; }
 .status a { font-weight:700; white-space:nowrap; }
+.backup-area { margin-top:10px; border-top:1px solid #e8eee6; padding-top:13px; }
+.backup-area h3 { margin:0; font-size:1rem; }
+.backup-actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+.backup-actions button { min-height:42px; }
+#backup-file[hidden] { display:none; }
 .reset-area { margin-top:10px; border-top:1px solid #e8eee6; padding-top:11px; }
 #reset-open { border:0; padding-inline:0; min-height:30px; }
 dialog { width:min(calc(100% - 36px),360px); max-height:calc(100% - 36px); border:1px solid var(--border); border-radius:16px; padding:21px; color:var(--ink); }
