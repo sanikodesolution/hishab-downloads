@@ -64,6 +64,7 @@ h1 { font-size:clamp(2.45rem, 7vw, 3.5rem); letter-spacing:-.07em; line-height:1
 fieldset { padding:0; margin:0 0 14px; border:0; }
 legend,form label { display:block; margin-bottom:6px; font-size:.8rem; font-weight:700; }
 .segmented { display:grid; grid-template-columns:1fr 1fr; gap:5px; background:#eef3eb; border:1px solid var(--border); padding:4px; border-radius:10px; }
+.entry-types { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .segmented label { position:relative; margin:0; }
 .segmented input { position:absolute; inset:0; opacity:0; cursor:pointer; }
 .segmented span { display:block; text-align:center; padding:8px 4px; border-radius:7px; cursor:pointer; }
@@ -77,6 +78,7 @@ button { border:1px solid var(--border); border-radius:9px; color:var(--green); 
 button:hover,.download:hover { filter:brightness(.96); }
 .status { min-height:1.2em; margin-top:9px; color:var(--green); font-size:.78rem; }
 .status[data-error=true] { color:#8c432d; }
+.status a { font-weight:700; white-space:nowrap; }
 .reset-area { margin-top:10px; border-top:1px solid #e8eee6; padding-top:11px; }
 #reset-open { border:0; padding-inline:0; min-height:30px; }
 dialog { width:min(calc(100% - 36px),360px); border:1px solid var(--border); border-radius:16px; padding:21px; color:var(--ink); }

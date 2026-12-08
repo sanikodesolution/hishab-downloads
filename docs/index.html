@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Try Hishab's ledger with sample data, without installing the Android app.">
   <title>Hishab · Browser demo</title>
-  <link rel="stylesheet" href="demo.css?v=2">
-  <script src="demo.js?v=2" defer></script>
+  <link rel="stylesheet" href="demo.css?v=3">
+  <script src="demo.js?v=3" defer></script>
 </head>
 <body>
   <header class="top">
@@ -64,12 +64,21 @@
         <form id="entry-form">
           <fieldset>
             <legend>Entry type</legend>
-            <div class="segmented">
+            <div class="segmented entry-types">
               <label><input type="radio" name="type" value="expense" checked><span>Expense</span></label>
               <label><input type="radio" name="type" value="income"><span>Income</span></label>
+              <label><input type="radio" name="type" value="loan"><span>Loan</span></label>
+              <label><input type="radio" name="type" value="due"><span>Due</span></label>
             </div>
           </fieldset>
-          <label for="description">Description</label>
+          <fieldset id="entry-direction" hidden disabled>
+            <legend>Direction</legend>
+            <div class="segmented">
+              <label><input type="radio" name="direction" value="collect" required><span>To collect</span></label>
+              <label><input type="radio" name="direction" value="pay"><span>To pay</span></label>
+            </div>
+          </fieldset>
+          <label for="description" id="description-label">Description</label>
           <input id="description" name="description" type="text" maxlength="80" placeholder="e.g. Studio supplies" required>
           <div class="fields">
             <div><label for="amount">Amount (BDT)</label><input id="amount" name="amount" type="text" inputmode="decimal" maxlength="11" placeholder="0.00" required></div>

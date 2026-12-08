@@ -70,9 +70,10 @@ function remaining(due) {
 }
 
 function validDue(due) {
-  return due && typeof due.id === 'string' && /^[a-z-]+$/.test(due.id)
-    && typeof due.person === 'string' && due.person.length > 0 && due.person.length <= 80
+  return due && typeof due.id === 'string' && /^[a-z0-9-]{1,64}$/.test(due.id)
+    && typeof due.person === 'string' && due.person.trim().length > 0 && due.person.length <= 80
     && ['loan', 'due'].includes(due.kind) && ['collect', 'pay'].includes(due.direction)
+    && (due.date === undefined || validDate(due.date))
     && validAmount(due.amount) && Array.isArray(due.payments)
     && due.payments.every(payment => payment && validAmount(payment.amount) && validDate(payment.date))
     && remaining(due) >= 0;
@@ -132,10 +133,12 @@ function makeDueRow(due) {
   row.id = 'due-' + due.id;
   row.tabIndex = -1;
   const type = due.kind === 'loan' ? (due.direction === 'collect' ? 'Loan lent' : 'Loan borrowed') : 'Due';
+  const direction = due.direction === 'collect' ? 'To collect' : 'To pay';
+  const dateLabel = due.date ? ' · ' + dayFormat.format(new Date(due.date + 'T12:00:00')) : '';
   const detail = make('div', '', '');
   detail.append(
     make('strong', 'due-person', due.person),
-    make('span', 'due-totals', type + ' · ' + (due.direction === 'collect' ? 'To collect' : 'To pay')),
+    make('span', 'due-totals', type + ' · ' + direction + dateLabel),
     make('span', 'due-totals', 'Total ' + formatAmount(due.amount) + ' · Paid ' + formatAmount(paid(due)))
   );
   const amount = make('div', 'due-amount', formatAmount(balance));
@@ -211,12 +214,33 @@ function setDate() {
   dateInput.value = dateInput.max;
 }
 
+function isObligation(type) {
+  return type === 'loan' || type === 'due';
+}
+
+function refreshEditor() {
+  const showDirection = isObligation(form.elements.type.value);
+  $('entry-direction').hidden = !showDirection;
+  $('entry-direction').disabled = !showDirection;
+  $('description-label').textContent = showDirection ? 'Person or business' : 'Description';
+  $('description').placeholder = showDirection ? 'e.g. Maya Studio' : 'e.g. Studio supplies';
+}
+
+function resetEditor() {
+  form.reset();
+  setDate();
+  refreshEditor();
+}
+
+form.addEventListener('change', refreshEditor);
+
 form.addEventListener('submit', event => {
   event.preventDefault();
   const fields = new FormData(form);
+  const type = fields.get('type');
   const description = fields.get('description').trim();
   if (!description) {
-    status('Enter a description.', true);
+    status(isObligation(type) ? 'Enter a person or business.' : 'Enter a description.', true);
     $('description').focus();
     return;
   }
@@ -226,17 +250,36 @@ form.addEventListener('submit', event => {
     $('amount').focus();
     return;
   }
-  const entry = { description, amount, type: fields.get('type'), date: fields.get('date') };
-  if (!validEntry(entry) || entry.date > localDate()) {
+  const date = fields.get('date');
+  if (!validDate(date) || date > localDate()) {
     status('Choose today or an earlier date.', true);
     return;
   }
-  entries.unshift(entry);
+  let due;
+  if (isObligation(type)) {
+    const direction = fields.get('direction');
+    if (!['collect', 'pay'].includes(direction)) {
+      status('Choose To collect or To pay.', true);
+      return;
+    }
+    due = { id: crypto.randomUUID(), person: description, kind: type, direction, date, amount, payments: [] };
+    if (!validDue(due)) return;
+    dues.unshift(due);
+  } else {
+    const entry = { description, amount, type, date };
+    if (!validEntry(entry)) return;
+    entries.unshift(entry);
+  }
   const saved = persist();
   render();
-  form.reset();
-  setDate();
-  status(saved ? 'Entry added.' : 'Entry added for this session. Browser storage is unavailable.');
+  resetEditor();
+  const entryName = due ? (due.kind === 'loan' ? 'Loan' : 'Due') : 'Entry';
+  status(entryName + (saved ? ' added.' : ' added for this session. Browser storage is unavailable.'));
+  if (due) {
+    const link = make('a', '', 'View ' + entryName.toLowerCase());
+    link.href = '#due-' + due.id;
+    $('form-status').append(' ', link);
+  }
 });
 
 function openPayment(id) {
@@ -288,8 +331,7 @@ resetDialog.addEventListener('close', () => {
   status('', false, 'due-status');
   const saved = persist();
   render();
-  form.reset();
-  setDate();
+  resetEditor();
   status(saved ? 'Sample data restored.' : 'Sample data restored for this session.');
 });
 
@@ -303,5 +345,5 @@ window.addEventListener('storage', event => {
   }
 });
 
-setDate();
+resetEditor();
 render();
